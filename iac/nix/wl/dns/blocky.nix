@@ -236,6 +236,7 @@
                     "game-nas.wl.mort.is" = "192.168.3.237";
                     "plex.wl.mort.is" = "192.168.3.230";
                     "syncthing.wl.mort.is" = "192.168.3.236";
+                    "memory.wl.mort.is" = "192.168.3.236";
 
                     # external apps
                     "boundlexx.wl.mort.is" = "192.168.3.225";
