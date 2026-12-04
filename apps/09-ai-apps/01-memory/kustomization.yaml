@@ -4,7 +4,7 @@ namespace: mcp-memory
 resources:
   - namespace.yaml
   - limitrange.yaml
-  - secret-sealed.yaml
+  - secret-sealed.yml
   - pvc.yaml
   - deployment.yaml
   - service.yaml
