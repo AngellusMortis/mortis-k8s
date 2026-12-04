@@ -1,0 +1,16 @@
+# defaults so any container added later still gets requests and limits
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: defaults
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 50m
+        memory: 64Mi
+        ephemeral-storage: 64Mi
+      default:
+        cpu: 250m
+        memory: 256Mi
+        ephemeral-storage: 256Mi

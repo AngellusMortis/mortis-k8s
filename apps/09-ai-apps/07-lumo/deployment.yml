@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lumo-tamer
+spec:
+  replicas: 1                     # keep at 1: the app holds per-user session state in /app/sessions
+  strategy:
+    type: Recreate                # avoid two pods writing to the same PVC
+  selector:
+    matchLabels:
+      app: lumo-tamer
+  template:
+    metadata:
+      labels:
+        app: lumo-tamer
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: tamer
+          # No official registry image is published upstream; the repo's compose builds it
+          # locally. Build + push your own, e.g.:
+          #   git clone https://github.com/ZeroTricks/lumo-tamer && cd lumo-tamer
+          #   docker build -t ghcr.io/YOU/lumo-tamer:v1.0.0 .
+          #   docker push ghcr.io/YOU/lumo-tamer:v1.0.0
+          image: ghcr.io/YOU/lumo-tamer:v1.0.0
+          command: ["tamer", "server"]
+          env:
+            - name: NODE_ENV
+              value: production
+          ports:
+            - name: http
+              containerPort: 3003
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: config
+              mountPath: /app/config.yaml
+              subPath: config.yaml
+              readOnly: true
+            - name: vault-key
+              mountPath: /secrets
+              readOnly: true
+            - name: sessions
+              mountPath: /app/sessions
+      volumes:
+        - name: config
+          secret:
+            secretName: lumo-tamer-config
+        - name: vault-key
+          secret:
+            secretName: lumo-tamer-vault-key
+            defaultMode: 0400
+        - name: sessions
+          persistentVolumeClaim:
+            claimName: lumo-tamer-sessions

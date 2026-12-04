@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-memory-service
+spec:
+  # one replica: the store is a SQLite file on a ReadWriteOnce volume
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mcp-memory-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mcp-memory-service
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mcp-memory-service
+          # 13.2.2, pinned by digest
+          image: doobidoo/mcp-memory-service@sha256:6d4afdcb3528b0b4d909763b0b78c924092f4c20d04166612fdc85c0230fe31a
+          env:
+            # stateless streamable HTTP on /mcp; /health is the only open path
+            - name: MCP_MODE
+              value: streamable-http
+            - name: MCP_SSE_HOST
+              value: 0.0.0.0
+            - name: MCP_SSE_PORT
+              value: "8765"
+            - name: MCP_MEMORY_STORAGE_BACKEND
+              value: sqlite_vec
+            - name: HF_HOME
+              value: /root/.cache/huggingface
+            # the server refuses to start on a non-loopback bind without this
+            - name: MCP_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: mcp-memory-api-key
+                  key: MCP_API_KEY
+          ports:
+            - name: http
+              containerPort: 8765
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            failureThreshold: 60 # the embedding model downloads on first start
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+              ephemeral-storage: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+              ephemeral-storage: 1Gi
+          volumeMounts:
+            - name: data
+              mountPath: /app/sqlite_db
+              subPath: sqlite_db
+            - name: data
+              mountPath: /app/backups
+              subPath: backups
+            - name: data
+              mountPath: /root/.cache/mcp_memory
+              subPath: mcp_memory-cache
+            - name: data
+              mountPath: /root/.cache/huggingface
+              subPath: hf-cache
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: mcp-memory-data
